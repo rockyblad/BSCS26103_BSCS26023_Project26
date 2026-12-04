@@ -1,4 +1,4 @@
-//Project 26 by MIH and Ray
+//Project 26 by MIH (Dumbical) and Ray (rockyblad)
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -18,12 +18,15 @@ const int bombPenalty = -4;
 
 void generateSeed();
 void welcome();
-void inputMode(int& mode);
+void inputMode(int &mode);
 int inputGridSize();
 Cell** allocateGrid(int size);
 void freeGrid(Cell** grid, int size);
 void generateRandomBoard(Cell** grid, int size);
 bool loadBoardFromFile(Cell**& grid, int& size);
+void computeHints(Cell** grid, int size, int* rowPts, int* rowBombs, int* colPts, int* colBombs);
+void displayBoard(Cell** grid, int size, int* rowPts, int* rowBombs, int* colPts, int* colBombs, int score, int moves);
+void playGame(Cell** grid, int size);
 void clearInputStream();
 
 int main() {
@@ -37,14 +40,14 @@ int main() {
         size = inputGridSize();
         grid = allocateGrid(size);
         generateRandomBoard(grid, size);
-        cout << "\nRandom " << size << "x" << size << " board generated successfully!\n";
-    }
-    else {
+        cout << endl << "Random " << size << "x" << size << " board generated successfully!" << endl;
+    } else {
         while (!loadBoardFromFile(grid, size)) {
-            cout << "Please try again.\n";
+            cout << "Please try again." << endl;
         }
-        cout << "\nTest " << size << "x" << size << " board loaded successfully!\n";
+        cout << endl << "Test " << size << "x" << size << " board loaded successfully!" << endl;
     }
+    playGame(grid, size);
     freeGrid(grid, size);
     return 0;
 }
@@ -61,15 +64,15 @@ void welcome() {
     cout << "Each cell may contain 0-4 points, or a bomb (-4 points)" << endl;
 }
 //Input the gamemode from the user
-void inputMode(int& mode) {
+void inputMode(int &mode) {
     while (mode == 0) {
-        cout << "Select Mode:\n";
-        cout << "  1. Random Board\n";
-        cout << "  2. Load Test Layout from File\n";
+        cout << "Select Mode:" << endl;
+        cout << "  1. Random Board" << endl;
+        cout << "  2. Load Test Layout from File" << endl;
         cout << "Choice (1 or 2): ";
 
         if (!(cin >> mode) || (mode != 1 && mode != 2)) {
-            cout << "Invalid input. Please enter 1 or 2.\n";
+            cout << "Invalid input. Please enter 1 or 2." << endl;
             mode = 0; // Reset so the loop continues
             clearInputStream();
         }
@@ -81,7 +84,7 @@ int inputGridSize() {
     while (size < minGrid || size > maxGrid) {
         cout << "Enter grid size (" << minGrid << " to " << maxGrid << "): ";
         if (!(cin >> size) || size < minGrid || size > maxGrid) {
-            cout << "Invalid size. Must be between " << minGrid << " and " << maxGrid << ".\n";
+            cout << "Invalid size. Must be between " << minGrid << " and " << maxGrid << "." << endl;
             size = 0;
             clearInputStream();
         }
@@ -90,16 +93,16 @@ int inputGridSize() {
 }
 //Dynamically allocates a 2D array of Cells (size x size) and initializes each cell to empty/hidden
 Cell** allocateGrid(int size) {
-    Cell** grid = new Cell * [size];
+    Cell** grid = new Cell*[size];
     for (int i = 0; i < size; ++i) {
         grid[i] = new Cell[size];
         for (int j = 0; j < size; ++j) {
-            grid[i][j] = { 0, false, false };
+            grid[i][j] = {0, false, false};
         }
     }
     return grid;
 }
-//Empty the grid for new game
+//Free the dynamically allocated 2D grid from memory
 void freeGrid(Cell** grid, int size) {
     if (!grid) return;
     for (int i = 0; i < size; ++i) {
@@ -150,13 +153,13 @@ bool loadBoardFromFile(Cell**& grid, int& size) {
     cout << "Enter test layout filename: ";
     cin >> filename;
     ifstream fin(filename);
-    if (!fin.is_open()) {
-        cout << "Error: Could not open file '" << filename << "'.\n";
+    if (!fin) {
+        cout << "Error: Could not open file '" << filename << "'." << endl;
         return false;
     }
     int fileSize = 0;
     if (!(fin >> fileSize) || fileSize < minGrid || fileSize > maxGrid) {
-        cout << "Error: Grid size in file must be between " << minGrid << " and " << maxGrid << ".\n";
+        cout << "Error: Grid size in file must be between " << minGrid << " and " << maxGrid << "." << endl;
         fin.close();
         return false;
     }
@@ -166,21 +169,19 @@ bool loadBoardFromFile(Cell**& grid, int& size) {
         for (int j = 0; j < fileSize; ++j) {
             string token;
             if (!(fin >> token)) {
-                cout << "Error: Not enough cell values in file for a " << fileSize << "x" << fileSize << " grid.\n";
+                cout << "Error: Not enough cell values in file for a " << fileSize << "x" << fileSize << " grid." << endl;
                 freeGrid(tempGrid, fileSize);
                 fin.close();
                 return false;
             }
-
             if (token == "B" || token == "b" || token == "-4") {
                 tempGrid[i][j].isBomb = true;
                 tempGrid[i][j].value = bombPenalty;
                 tempGrid[i][j].uncovered = false;
-            }
-            else {
-                // Validate single-digit point value between 0 and 4 without extra headers
+            } else {
+                // Validate single-digit point value between 0 and 4 without any extra headers
                 if (token.length() != 1 || token[0] < '0' || token[0] > '4') {
-                    cout << "Error: Invalid cell token '" << token << "' (use 0-4 for points, B or -4 for bomb).\n";
+                    cout << "Error: Invalid cell token '" << token << "' (use 0-4 for points, B or -4 for bomb)." << endl;
                     freeGrid(tempGrid, fileSize);
                     fin.close();
                     return false;
@@ -196,21 +197,153 @@ bool loadBoardFromFile(Cell**& grid, int& size) {
     // Check if extra trailing tokens exist in file
     string extra;
     if (fin >> extra) {
-        cout << "Error: Too many cell values in file for a " << fileSize << "x" << fileSize << " grid.\n";
+        cout << "Error: Too many cell values in file for a " << fileSize << "x" << fileSize << " grid." << endl;
         freeGrid(tempGrid, fileSize);
         fin.close();
         return false;
     }
     fin.close();
+
     if (positivePointsTotal < targetScore) {
         cout << "Error: Test board only has " << positivePointsTotal
-            << " total points (minimum " << targetScore << " required to win).\n";
+             << " total points (minimum " << targetScore << " required to win).\n";
         freeGrid(tempGrid, fileSize);
         return false;
     }
     size = fileSize;
     grid = tempGrid;
     return true;
+}
+//Computes total positive points and bomb count for every row and column
+void computeHints(Cell** grid, int size, int* rowPts, int* rowBombs, int* colPts, int* colBombs) {
+    for (int i = 0; i < size; ++i) {
+        rowPts[i] = 0;
+        rowBombs[i] = 0;
+        colPts[i] = 0;
+        colBombs[i] = 0;
+    }
+    for (int r = 0; r < size; ++r) {
+        for (int c = 0; c < size; ++c) {
+            if (grid[r][c].isBomb) {
+                rowBombs[r]++;
+                colBombs[c]++;
+            } else {
+                rowPts[r] += grid[r][c].value;
+                colPts[c] += grid[r][c].value;
+            }
+        }
+    }
+}
+//Displays the status bar, grid and hint table
+void displayBoard(Cell** grid, int size, int* rowPts, int* rowBombs, int* colPts, int* colBombs, int score, int moves) {
+    cout << endl << "===============================================" << endl;
+    cout << " SCORE: " << score << " / " << targetScore << "   |   MOVES: " << moves << endl;
+    cout << "===============================================" << endl;
+    // Column Headers
+    cout << "     ";
+    for (int c = 0; c < size; ++c) {
+        if (c + 1 < 10) cout << " C" << (c + 1) << " ";
+        else cout << "C" << (c + 1) << " ";
+    }
+    cout << " | Row Hints" << endl;
+    // Top Border
+    cout << "    +";
+    for (int c = 0; c < size; ++c) cout << "---+";
+    cout << "-------------" << endl;
+    // Grid Rows + Row Hints
+    for (int r = 0; r < size; ++r) {
+        if (r + 1 < 10) cout << " R" << (r + 1) << " |";
+        else cout << "R" << (r + 1) << " |";
+        for (int c = 0; c < size; ++c) {
+            if (!grid[r][c].uncovered) {
+                cout << " ? |";
+            } else if (grid[r][c].isBomb) {
+                cout << " B |";
+            } else {
+                cout << " " << grid[r][c].value << " |";
+            }
+        }
+        cout << " R" << (r + 1) << ": " << rowPts[r] << "P " << rowBombs[r] << "B" << endl;
+        cout << "    +";
+        for (int c = 0; c < size; ++c) cout << "---+";
+        cout << endl;
+    }
+    // Column Hint Table
+    cout << endl << "Column Hints:" << endl;
+    for (int c = 0; c < size; ++c) {
+        cout << "  C" << (c + 1) << ": " << colPts[c] << "P " << colBombs[c] << "B";
+        if ((c + 1) % 4 == 0 || c == size - 1) cout << endl;
+        else cout << "   | ";
+    }
+}
+//Main Game
+void playGame(Cell** grid, int size) {
+    int* rowPts = new int[size];
+    int* rowBombs = new int[size];
+    int* colPts = new int[size];
+    int* colBombs = new int[size];
+    computeHints(grid, size, rowPts, rowBombs, colPts, colBombs);
+    int score = 0;
+    int moves = 0;
+    int uncoveredCount = 0;
+    int totalCells = size * size;
+    while (true) {
+        displayBoard(grid, size, rowPts, rowBombs, colPts, colBombs, score, moves);
+        // Win Condition
+        if (score >= targetScore) {
+            cout << endl << ">>>VICTORY! You reached " << score << " points in " << moves << " moves!" << endl;
+            break;
+        }
+        // Loss Condition (entire grid uncovered before reaching 15 points)
+        if (uncoveredCount == totalCells) {
+            cout << endl << ">>>GAME OVER! All cells uncovered with only " << score << " points." << endl;
+            break;
+        }
+        cout << endl << "Enter row and column to uncover (e.g., 1 2), or 0 to quit: ";
+        int r = 0, c = 0;
+        if (!(cin >> r)) {
+            cout << "Invalid input. Please enter numeric row and column numbers." << endl;
+            clearInputStream();
+            continue;
+        }
+        if (r == 0) {
+            cout << "Game quit by player. Final Score: " << score << " in " << moves << " moves." << endl;
+            break;
+        }
+        if (!(cin >> c)) {
+            cout << "Invalid column input. Please enter both row and column numbers." << endl;
+            clearInputStream();
+            continue;
+        }
+        // Bounds validation (1-based coordinates)
+        if (r < 1 || r > size || c < 1 || c > size) {
+            cout << "Out of bounds! Choose row and column between 1 and " << size << "." << endl;
+            continue;
+        }
+        int rowIdx = r - 1;
+        int colIdx = c - 1;
+        // Already uncovered check
+        if (grid[rowIdx][colIdx].uncovered) {
+            cout << "Cell (" << r << ", " << c << ") is already uncovered. Choose another cell." << endl;
+            continue;
+        }
+        // Uncover cell and update state
+        grid[rowIdx][colIdx].uncovered = true;
+        uncoveredCount++;
+        moves++;
+        score += grid[rowIdx][colIdx].value;
+        if (grid[rowIdx][colIdx].isBomb) {
+            cout << endl << ">>> BOOM! You hit a bomb at (" << r << ", " << c << ")! (" << bombPenalty << " points)" << endl;
+        } else if (grid[rowIdx][colIdx].value > 0) {
+            cout << endl << ">>> You found +" << grid[rowIdx][colIdx].value << " points at (" << r << ", " << c << ")!" << endl;
+        } else {
+            cout << endl <<">>> You found an empty cell at (" << r << ", " << c << "). (+0 points)" << endl;
+        }
+    }
+    delete[] rowPts;
+    delete[] rowBombs;
+    delete[] colPts;
+    delete[] colBombs;
 }
 //Flushing
 void clearInputStream() {
