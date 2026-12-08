@@ -334,10 +334,16 @@ void playGame(Cell** grid, int size) {
         score += grid[rowIdx][colIdx].value;
         if (grid[rowIdx][colIdx].isBomb) {
             cout << endl << ">>> BOOM! You hit a bomb at (" << r << ", " << c << ")! (" << bombPenalty << " points)" << endl;
-        } else if (grid[rowIdx][colIdx].value > 0) {
-            cout << endl << ">>> You found +" << grid[rowIdx][colIdx].value << " points at (" << r << ", " << c << ")!" << endl;
+        } else if (grid[rowIdx][colIdx].value == 1) {
+            cout << endl << ">>> ACE! You found +" << grid[rowIdx][colIdx].value << " points at (" << r << ", " << c << ")!" << endl;
+        } else if (grid[rowIdx][colIdx].value == 2) {
+            cout << endl << ">>> BRACE! You found +" << grid[rowIdx][colIdx].value << " points at (" << r << ", " << c << ")!" << endl;
+        } else if (grid[rowIdx][colIdx].value == 3) {
+            cout << endl << ">>> HAT-TRICK! You found +" << grid[rowIdx][colIdx].value << " points at (" << r << ", " << c << ")!" << endl;
+        } else if (grid[rowIdx][colIdx].value == 4) {
+            cout << endl << ">>> JACKPOT! You found +" << grid[rowIdx][colIdx].value << " points at (" << r << ", " << c << ")!" << endl;
         } else {
-            cout << endl <<">>> You found an empty cell at (" << r << ", " << c << "). (+0 points)" << endl;
+            cout << endl <<">>> Hole. You found an empty cell at (" << r << ", " << c << "). (+0 points)" << endl;
         }
     }
     delete[] rowPts;
