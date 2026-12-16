@@ -1,4 +1,4 @@
-//Project 26 by MIH (Dumbical) and Ray (rockyblatd)
+//Project 26 by MIH (Dumbical) and Ray (rockyblad)
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -12,6 +12,11 @@ struct Cell { //Each cell contains its points, if it's a bomb and if it's been u
     bool uncovered;
 };
 
+struct Stats { //Contains games played, won and best moves
+    int played = 0;
+    int won = 0;
+    int bestMoves = 0;
+};
 const int minGrid = 4, maxGrid = 15;
 const int targetScore = 15;
 const int bombPenalty = -4;
@@ -30,18 +35,32 @@ void displayBoard(Cell** grid, int size, int* rowPts, int* rowBombs, int* colPts
 bool checkWin(int score);
 bool checkLoss(Cell** grid, int size);
 void revealAllCells(Cell** grid, int size);
-void playGame(Cell** grid, int size);
+void playGame(Cell** grid, int size, int mode, int difficulty, Stats stats[]);
 void giveDeductionHint(Cell** grid, int size, int* rowPts, int* rowBombs, int* colPts, int* colBombs);
+void loadStats(Stats stats[]);
+void saveStats(Stats stats[]);
+void showStats(Stats stats[]);
 void clearInputStream();
 
 int main() {
     welcome();
+    Stats stats[4];
+    loadStats(stats);
+    //In main():
     int mode = 0;
-    inputMode(mode);
+    while (true) {
+        inputMode(mode);
+        if (mode == 3) {
+            showStats(stats);
+            mode = 0;
+        } else {
+            break;
+        }
+    }
     int size = 0;
+    int difficulty = 0;
     Cell** grid = nullptr;
     if (mode == 1) {
-        int difficulty = 0;
         size = selectDifficulty(difficulty);
         int seed = setupSeed();
         grid = allocateGrid(size);
@@ -54,7 +73,7 @@ int main() {
         }
         cout << endl << "Test " << size << "x" << size << " board loaded successfully!" << endl;
     }
-    playGame(grid, size);
+    playGame(grid, size, mode, difficulty, stats);
     freeGrid(grid, size);
     return 0;
 }
@@ -111,9 +130,10 @@ void inputMode(int &mode) {
         cout << "Select Mode:" << endl;
         cout << "  1. Random Board" << endl;
         cout << "  2. Load Test Layout from File" << endl;
-        cout << "Choice (1 or 2): ";
-        if (!(cin >> mode) || (mode != 1 && mode != 2)) {
-            cout << "Invalid input. Please enter 1 or 2." << endl;
+        cout << "  3. View Statistics" << endl;
+        cout << "Choice (1-3): ";
+        if (!(cin >> mode) || (mode != 1 && mode != 2 && mode != 3)) {
+            cout << "Invalid input. Please enter 1, 2 or 3." << endl;
             mode = 0;
             clearInputStream();
         }
@@ -344,7 +364,7 @@ void displayBoard(Cell** grid, int size, int* rowPts, int* rowBombs, int* colPts
 
 
 //Main Game
-void playGame(Cell** grid, int size) {
+void playGame(Cell** grid, int size, int mode, int difficulty, Stats stats[]) {
     int* rowPts = new int[size];
     int* rowBombs = new int[size];
     int* colPts = new int[size];
@@ -359,6 +379,15 @@ void playGame(Cell** grid, int size) {
         displayBoard(grid, size, rowPts, rowBombs, colPts, colBombs, score, moveCount);
         //Win Condition
         if (checkWin(score)) {
+            if (mode == 1) {
+                int index = difficulty - 1;
+                stats[index].played++;
+                stats[index].won++;
+                if (stats[index].bestMoves == 0 || moveCount < stats[index].bestMoves) {
+                    stats[index].bestMoves = moveCount;
+                }
+                saveStats(stats);
+            }
             int elapsedSeconds = static_cast<int>(difftime(time(nullptr), startTime));
             revealAllCells(grid, size);
             cout << endl << ">>> FULL BOARD REVEAL <<<" << endl;
@@ -379,6 +408,11 @@ void playGame(Cell** grid, int size) {
                 cout << endl << ">>> GAME OVER! All cells uncovered with fewer than " << targetScore << " points." << endl;
             }
             cout << "Final Score: " << score << " | Moves: " << moveCount << " | Time Taken: " << elapsedSeconds << "s" << endl;
+            if (mode == 1) {
+                int index = difficulty - 1;
+                stats[index].played++;
+                saveStats(stats);
+            }
             break;
         }
         //Loss Condition (entire grid uncovered with fewer than 15 points)
@@ -389,6 +423,11 @@ void playGame(Cell** grid, int size) {
             displayBoard(grid, size, rowPts, rowBombs, colPts, colBombs, score, moveCount);
             cout << endl << ">>> GAME OVER! All cells uncovered with fewer than " << targetScore << " points." << endl;
             cout << "Final Score: " << score << " | Moves: " << moveCount << " | Time Taken: " << elapsedSeconds << "s" << endl;
+            if (mode == 1) {
+                int index = difficulty - 1;
+                stats[index].played++;
+                saveStats(stats);
+            }
             break;
         }
         cout << endl << "Enter row and col (e.g., 1 2), 'hint', or 0 to quit: ";
@@ -586,6 +625,60 @@ void giveDeductionHint(Cell** grid, int size, int* rowPts, int* rowBombs, int* c
         }
     }
     cout << ">>> HINT: No cell can be proven safe or a bomb right now." << endl;
+}
+
+
+//Loads stats from file, resets to 0 if missing
+void loadStats(Stats stats[]) {
+    ifstream fin("stats.txt");
+    if (!fin) {
+        return;
+    }
+    Stats temp[4];
+    for (int i = 0; i < 4; i++) {
+        if (!(fin >> temp[i].played >> temp[i].won >> temp[i].bestMoves) ||
+            temp[i].played < 0 || temp[i].won < 0 || temp[i].bestMoves < 0 ||
+            temp[i].won > temp[i].played) {
+            cout << "Stats file corrupted. Starting fresh." << endl;
+            fin.close();
+            return;
+            }
+    }
+    for (int i = 0; i < 4; i++) {
+        stats[i] = temp[i];
+    }
+}
+
+//Writes updated stats back to stats.txt
+void saveStats(Stats stats[]) {
+    ofstream fout("stats.txt");
+    if (!fout) {
+        cout << "Error: Could not save stats." << endl;
+        return;
+    }
+    for (int i = 0; i < 4; i++) {
+        fout << stats[i].played << " " << stats[i].won << " " << stats[i].bestMoves << endl;
+    }
+    fout.close();
+}
+
+//Prints the statistics table
+void showStats(Stats stats[]) {
+    string labels[4] = {"Easy", "Medium", "Hard", "Custom"};
+    cout << endl << "===============================================" << endl;
+    cout << "               GAME STATISTICS" << endl;
+    cout << "===============================================" << endl;
+    cout << "Difficulty\tPlayed\tWon\tBest Moves" << endl;
+    cout << "-----------------------------------------------" << endl;
+    for (int i = 0; i < 4; i++) {
+        cout << labels[i] << "\t\t" << stats[i].played << "\t" << stats[i].won << "\t";
+        if (stats[i].bestMoves == 0) {
+            cout << "-" << endl;
+        } else {
+            cout << stats[i].bestMoves << endl;
+        }
+    }
+    cout << "===============================================" << endl << endl;
 }
 //Flushing
 void clearInputStream() {
