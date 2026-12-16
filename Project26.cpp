@@ -1,4 +1,4 @@
-//Project 26 by MIH (Dumbical) and Ray (rockyblad)
+//Project 26 by MIH (Dumbical) and Ray (rockyblatd)
 #include <iostream>
 #include <fstream>
 #include <string>
