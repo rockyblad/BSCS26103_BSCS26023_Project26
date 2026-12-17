@@ -201,9 +201,10 @@ void generateRandomBoard(Cell** grid, int size, int difficulty) {
     if (minBombs < 1) minBombs = 1;
     if (maxBombs > totalCells - 6) maxBombs = totalCells - 6;
     if (maxBombs < minBombs) maxBombs = minBombs;
-    int numBombs = minBombs + (rand() % (maxBombs - minBombs + 1));
+    int numBombs = minBombs + (rand() % (maxBombs - minBombs + 1)); //Chooses how many bombs in grid
     int placedBombs = 0;
     while (placedBombs < numBombs) {
+        //Picks random row and column indexes between 0 and size - 1
         int r = rand() % size;
         int c = rand() % size;
         if (!grid[r][c].isBomb) {
@@ -293,7 +294,7 @@ bool loadBoardFromFile(Cell**& grid, int& size) {
 
     if (positivePointsTotal < targetScore) {
         cout << "Error: Test board only has " << positivePointsTotal
-             << " total points (minimum " << targetScore << " required to win).\n";
+             << " total points (minimum " << targetScore << " required to win)." << endl;
         freeGrid(tempGrid, fileSize);
         return false;
     }
@@ -344,7 +345,7 @@ void displayBoard(Cell** grid, int size, int* rowPts, int* rowBombs, int* colPts
             if (!grid[r][c].uncovered) {
                 cout << " ? |";
             } else if (grid[r][c].isBomb) {
-                cout << " B |";
+                cout << " \033[31mB\033[0m |";
             } else {
                 cout << " " << grid[r][c].value << " |";
             }
@@ -448,7 +449,7 @@ void playGame(Cell** grid, int size, int mode, int difficulty, Stats stats[]) {
             continue;
         }
         bool isNumber = !input.empty();
-        for (size_t i = 0; i < input.length(); i++) {
+        for (int i = 0; i < input.length(); i++) {
             if (input[i] < '0' || input[i] > '9') {
                 isNumber = false;
                 break;
@@ -460,7 +461,7 @@ void playGame(Cell** grid, int size, int mode, int difficulty, Stats stats[]) {
             continue;
         }
         int r = 0, c = 0;
-        for (size_t i = 0; i < input.length(); i++) {
+        for (int i = 0; i < input.length(); i++) {
             r = r * 10 + (input[i] - '0');
         }
         if (!(cin >> c)) {
@@ -619,7 +620,7 @@ void giveDeductionHint(Cell** grid, int size, int* rowPts, int* rowBombs, int* c
             cout << ">>> HINT: Cell (" << (firstHiddenRow + 1) << ", " << (c + 1) << ") has a bomb (Column " << (c + 1) << " has " << remBombs << " bomb(s) left across " << hiddenCount << " hidden cell(s))." << endl;
             return;
         }
-        if (remPts == hiddenCount * 4) {
+        if (remPts == hiddenCount * 4) { //All cells are jackpots
             cout << ">>> HINT: Cell (" << (firstHiddenRow + 1) << ", " << (c + 1) << ") has no bomb  (Column " << (c + 1) << " needs " << remPts << " points across " << hiddenCount << " hidden cell(s), so all must be 4s)." << endl;
             return;
         }
@@ -636,9 +637,7 @@ void loadStats(Stats stats[]) {
     }
     Stats temp[4];
     for (int i = 0; i < 4; i++) {
-        if (!(fin >> temp[i].played >> temp[i].won >> temp[i].bestMoves) ||
-            temp[i].played < 0 || temp[i].won < 0 || temp[i].bestMoves < 0 ||
-            temp[i].won > temp[i].played) {
+        if (!(fin >> temp[i].played >> temp[i].won >> temp[i].bestMoves) || temp[i].played < 0 || temp[i].won < 0 || temp[i].bestMoves < 0 || temp[i].won > temp[i].played) {
             cout << "Stats file corrupted. Starting fresh." << endl;
             fin.close();
             return;
